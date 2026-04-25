@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PetroSmart — Stock Management</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+  <div id="sidebar-mount"></div>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div>
+          <div class="page-title">Stock Management</div>
+          <div class="page-subtitle">Live inventory levels — auto-updated on purchases and sales</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="live-badge">
+          <div class="live-dot"></div>Live Data
+        </div>
+        <button class="btn btn-ghost" onclick="loadStock()">↺ Refresh</button>
+        <button class="btn btn-primary" onclick="Modal.open('adjustModal')">⚖ Adjust Stock</button>
+      </div>
+    </header>
+
+    <main class="page-content">
+
+      <!-- Gauge Cards -->
+      <div class="stock-grid" style="margin-bottom:24px">
+        <div class="stock-gauge-card">
+          <div class="gauge-label">⛽ HSD — High Speed Diesel</div>
+          <div class="gauge-wrap">
+            <svg class="gauge-svg" viewBox="0 0 160 80">
+              <path d="M10,75 A70,70 0 0,1 150,75" fill="none" stroke="rgba(14,165,233,.15)" stroke-width="12"
+                stroke-linecap="round" />
+              <path id="hsd-gauge-path" d="M10,75 A70,70 0 0,1 150,75" fill="none" stroke="#0ea5e9" stroke-width="12"
+                stroke-linecap="round" stroke-dasharray="220" stroke-dashoffset="220"
+                style="transition:stroke-dashoffset 1.2s ease" />
+            </svg>
+          </div>
+          <div class="gauge-value-big" style="color:var(--hsd-color)" id="hsd-val">— L</div>
+          <div class="gauge-sub">Current HSD stock</div>
+          <div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:left">
+            <div style="background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;padding:12px">
+              <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px">Today's
+                Purchases</div>
+              <div class="vol-val" style="font-size:16px;margin-top:4px" id="hsd-today-pur">— L</div>
+            </div>
+            <div style="background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;padding:12px">
+              <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px">Today's
+                Sales</div>
+              <div class="revenue-val" style="font-size:16px;margin-top:4px" id="hsd-today-sal">— L</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stock-gauge-card">
+          <div class="gauge-label">🔥 MS — Motor Spirit (Petrol)</div>
+          <div class="gauge-wrap">
+            <svg class="gauge-svg" viewBox="0 0 160 80">
+              <path d="M10,75 A70,70 0 0,1 150,75" fill="none" stroke="rgba(245,158,11,.15)" stroke-width="12"
+                stroke-linecap="round" />
+              <path id="ms-gauge-path" d="M10,75 A70,70 0 0,1 150,75" fill="none" stroke="#f59e0b" stroke-width="12"
+                stroke-linecap="round" stroke-dasharray="220" stroke-dashoffset="220"
+                style="transition:stroke-dashoffset 1.2s ease" />
+            </svg>
+          </div>
+          <div class="gauge-value-big" style="color:var(--ms-color)" id="ms-val">— L</div>
+          <div class="gauge-sub">Current MS stock</div>
+          <div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:left">
+            <div style="background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;padding:12px">
+              <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px">Today's
+                Purchases</div>
+              <div class="vol-val" style="font-size:16px;margin-top:4px" id="ms-today-pur">— L</div>
+            </div>
+            <div style="background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;padding:12px">
+              <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px">Today's
+                Sales</div>
+              <div class="revenue-val" style="font-size:16px;margin-top:4px" id="ms-today-sal">— L</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Stock Sufficiency Calculator ───────────────────────── -->
+      <div class="card" style="margin-bottom:24px">
+        <div class="card-header">
+          <div class="card-title">
+            <div class="card-title-dot"></div>📦 Stock Sufficiency Calculator
+          </div>
+        </div>
+        <div style="padding:0 20px 20px">
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">
+            Enter a date range and buffer stock to check if current inventory is sufficient for that period.
+          </p>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:12px;align-items:end;margin-bottom:16px">
+            <div>
+              <label
+                style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:6px">Start
+                Date *</label>
+              <input type="date" id="suf-start" class="form-control">
+            </div>
+            <div>
+              <label
+                style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:6px">End
+                Date *</label>
+              <input type="date" id="suf-end" class="form-control">
+            </div>
+            <div>
+              <label
+                style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:6px">Buffer
+                Stock (L)</label>
+              <input type="number" id="suf-buffer" class="form-control" placeholder="e.g. 500" min="0" value="0">
+            </div>
+            <div>
+              <button class="btn btn-primary" onclick="calcSufficiency()" style="white-space:nowrap">⚡
+                Calculate</button>
+            </div>
+          </div>
+          <!-- Result panel -->
+          <div id="sufResult" style="display:none"></div>
+        </div>
+      </div>
+
+      <!-- ── GB Forecast ──────────────────────────────────────────── -->
+      <div class="card" style="margin-bottom:24px" id="forecastCard">
+        <div class="card-header" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div class="card-title">
+            <div class="card-title-dot"></div>🤖 Sales Forecast — XGBoost
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <div>
+              <label
+                style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:3px">Start
+                Date</label>
+              <input type="date" id="forecastStartDate" class="form-control" style="width:150px;font-size:13px">
+            </div>
+            <div>
+              <label
+                style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:3px">Days</label>
+              <input type="number" id="forecastDays" class="form-control" style="width:80px;font-size:13px" min="1"
+                max="365" value="7">
+            </div>
+            <div style="margin-top:16px">
+              <button class="btn btn-primary" style="font-size:12px" onclick="loadForecast()">⚡ Predict</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Model metadata ribbon -->
+        <div id="forecastMeta" style="display:flex;gap:12px;padding:0 20px 16px;flex-wrap:wrap"></div>
+
+        <!-- Forecast table: HSD + MS side by side -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0 20px 20px">
+
+          <div>
+            <div style="font-size:12px;font-weight:600;color:#0ea5e9;text-transform:uppercase;
+            letter-spacing:1px;margin-bottom:10px">⛽ HSD — Forecast</div>
+            <table style="width:100%;border-collapse:collapse">
+              <thead>
+                <tr style="border-bottom:1px solid var(--border)">
+                  <th style="text-align:left;padding:6px 8px;font-size:11px;color:var(--text-muted)">Date</th>
+                  <th style="text-align:left;padding:6px 8px;font-size:11px;color:var(--text-muted)">Day</th>
+                  <th style="text-align:right;padding:6px 8px;font-size:11px;color:var(--text-muted)">Predicted (L)</th>
+                </tr>
+              </thead>
+              <tbody id="hsdForecastBody">
+                <tr>
+                  <td colspan="3" style="text-align:center;padding:20px;color:var(--text-muted)">Loading…</td>
+                </tr>
+              </tbody>
+              <tfoot id="hsdForecastFoot"></tfoot>
+            </table>
+          </div>
+
+          <div>
+            <div style="font-size:12px;font-weight:600;color:#f59e0b;text-transform:uppercase;
+            letter-spacing:1px;margin-bottom:10px">🔥 MS — Forecast</div>
+            <table style="width:100%;border-collapse:collapse">
+              <thead>
+                <tr style="border-bottom:1px solid var(--border)">
+                  <th style="text-align:left;padding:6px 8px;font-size:11px;color:var(--text-muted)">Date</th>
+                  <th style="text-align:left;padding:6px 8px;font-size:11px;color:var(--text-muted)">Day</th>
+                  <th style="text-align:right;padding:6px 8px;font-size:11px;color:var(--text-muted)">Predicted (L)</th>
+                </tr>
+              </thead>
+              <tbody id="msForecastBody">
+                <tr>
+                  <td colspan="3" style="text-align:center;padding:20px;color:var(--text-muted)">Loading…</td>
+                </tr>
+              </tbody>
+              <tfoot id="msForecastFoot"></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stock timeline chart -->
+      <div class="chart-grid">
+        <div class="chart-card" style="grid-column:1/-1">
+          <div class="chart-title">📉 Stock Level Trend — Purchases vs Sales (Monthly)</div>
+          <div class="chart-wrap" style="height:260px"><canvas id="stockChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Stock history table -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <div class="card-title-dot"></div>Recent Transactions Affecting Stock
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Fuel</th>
+                <th>Quantity (L)</th>
+                <th>Stock Impact</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody id="stockTbody">
+              <tr>
+                <td colspan="6">
+                  <div class="empty-state">
+                    <div class="loader"></div>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ADJUST STOCK MODAL -->
+  <div class="modal-overlay" id="adjustModal">
+    <div class="modal" style="width:400px">
+      <div class="modal-header">
+        <div class="modal-title">⚖ Manual Stock Adjustment</div>
+        <div class="modal-close" onclick="Modal.close('adjustModal')">✕</div>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">Use for physical dip readings or
+          corrections. This directly sets the stock level.</p>
+        <div class="form-group" style="margin-bottom:14px">
+          <label class="form-label">Fuel Type *</label>
+          <select class="form-control" id="adj-fuel">
+            <option value="HSD">HSD (Diesel)</option>
+            <option value="MS">MS (Petrol)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Actual Stock Quantity (L) *</label>
+          <input type="number" class="form-control" id="adj-qty" placeholder="Enter actual litres" step="0.001">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="Modal.close('adjustModal')">Cancel</button>
+        <button class="btn btn-primary" onclick="adjustStock()">⚖ Apply Adjustment</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/core.js"></script>
+  <script>
+    // ── Auth guard ──────────────────────────────────────────
+    const _user = requireAuth();
+    if (!_user) throw new Error('Not authenticated');
+
+    document.getElementById("sidebar-mount").innerHTML = renderSidebar("stock.html");
+    ThemeManager.init();
+
+    let stockChart;
+
+    function animateGauge(id, pct) {
+      const el = document.getElementById(id);
+      const circumference = 220;
+      setTimeout(() => {
+        el.style.strokeDashoffset = circumference - (circumference * Math.min(pct, 1));
+      }, 100);
+    }
+
+    async function loadStock() {
+      try {
+        const [stk, salesResp, purchResp] = await Promise.all([
+          Http.get("/stock"),
+          Http.get("/sales"),
+          Http.get("/purchases")
+        ]);
+
+        const stockArr = stk.stock || [];
+        const sales = salesResp.purchases || salesResp.sales || [];   // handle either key
+        const purch = purchResp.purchases || [];
+
+        const hsd = stockArr.find(s => s.fuel_type === "HSD");
+        const ms = stockArr.find(s => s.fuel_type === "MS");
+        const hsdVal = parseFloat(hsd?.current_stock) || 0;
+        const msVal = parseFloat(ms?.current_stock) || 0;
+        const maxStock = 50000;
+
+        document.getElementById("hsd-val").textContent = fmt.num(hsdVal, 0) + " L";
+        document.getElementById("ms-val").textContent = fmt.num(msVal, 0) + " L";
+        animateGauge("hsd-gauge-path", hsdVal / maxStock);
+        animateGauge("ms-gauge-path", msVal / maxStock);
+
+        // Today's stats
+        const today = new Date().toISOString().slice(0, 10);
+
+        // Sales response now returns { sales, summary }
+        const salesRows = salesResp.sales || [];
+        const todayPurchHSD = purch.filter(p => p.date === today && p.fuel_type === "HSD").reduce((a, b) => a + parseFloat(b.quantity || 0), 0);
+        const todayPurchMS = purch.filter(p => p.date === today && p.fuel_type === "MS").reduce((a, b) => a + parseFloat(b.quantity || 0), 0);
+        const todaySalesHSD = salesRows.filter(s => s.date === today && s.fuel_type === "HSD").reduce((a, b) => a + parseFloat(b.net_sales || 0), 0);
+        const todaySalesMS = salesRows.filter(s => s.date === today && s.fuel_type === "MS").reduce((a, b) => a + parseFloat(b.net_sales || 0), 0);
+
+        document.getElementById("hsd-today-pur").textContent = fmt.num(todayPurchHSD, 0) + " L";
+        document.getElementById("ms-today-pur").textContent = fmt.num(todayPurchMS, 0) + " L";
+        document.getElementById("hsd-today-sal").textContent = fmt.num(todaySalesHSD, 0) + " L";
+        document.getElementById("ms-today-sal").textContent = fmt.num(todaySalesMS, 0) + " L";
+
+        // Trend chart from /reports
+        const rep = await Http.get("/reports?period=month");
+        const trends = rep.sales_trends || [];
+        const ptren = rep.purchase_trends || [];
+        const allPer = [...new Set([...trends, ...ptren].map(t => t.period))].filter(Boolean).sort().slice(-6);
+        const lbls = allPer.map(p => { try { return new Date(p).toLocaleString("en-IN", { month: "short", year: "2-digit" }); } catch { return p; } });
+
+        if (stockChart) stockChart.destroy();
+        const c = document.documentElement.getAttribute("data-theme") === "dark"
+          ? { grid: "rgba(30,77,140,.3)", text: "#8aafd4" }
+          : { grid: "rgba(37,99,176,.1)", text: "#2563b0" };
+
+        stockChart = new Chart(document.getElementById("stockChart").getContext("2d"), {
+          type: "bar",
+          data: {
+            labels: lbls,
+            datasets: [
+              { label: "HSD Purchased", data: allPer.map(p => parseFloat(ptren.find(t => t.period === p && t.fuel_type === "HSD")?.volume || 0)), backgroundColor: "rgba(14,165,233,.5)", borderColor: "#0ea5e9", borderWidth: 1, borderRadius: 4 },
+              { label: "MS Purchased", data: allPer.map(p => parseFloat(ptren.find(t => t.period === p && t.fuel_type === "MS")?.volume || 0)), backgroundColor: "rgba(245,158,11,.5)", borderColor: "#f59e0b", borderWidth: 1, borderRadius: 4 },
+              { label: "HSD Sold", data: allPer.map(p => parseFloat(trends.find(t => t.period === p && t.fuel_type === "HSD")?.volume || 0)), backgroundColor: "rgba(14,165,233,.8)", borderColor: "#0ea5e9", borderWidth: 1, borderRadius: 4 },
+              { label: "MS Sold", data: allPer.map(p => parseFloat(trends.find(t => t.period === p && t.fuel_type === "MS")?.volume || 0)), backgroundColor: "rgba(245,158,11,.8)", borderColor: "#f59e0b", borderWidth: 1, borderRadius: 4 },
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: c.text, font: { family: "IBM Plex Sans", size: 11 }, boxWidth: 12 } } },
+            scales: {
+              x: { ticks: { color: c.text, font: { size: 10 } }, grid: { color: c.grid } },
+              y: { ticks: { color: c.text, font: { size: 10 } }, grid: { color: c.grid } }
+            }
+          }
+        });
+
+        // Combined transactions table
+        const combined = [
+          ...salesRows.map(s => ({ date: s.date, type: "SALE", fuel: s.fuel_type, qty: s.net_sales, impact: "−", notes: s.nozzle_point || "" })),
+          ...purch.map(p => ({ date: p.date, type: "PURCHASE", fuel: p.fuel_type, qty: p.quantity, impact: "+", notes: p.notes || "" }))
+        ].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 30);
+
+        const tbody = document.getElementById("stockTbody");
+        if (!combined.length) {
+          tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">🗄️</div><div class="empty-text">No transactions yet</div></div></td></tr>`;
+          return;
+        }
+        tbody.innerHTML = combined.map(r => `
+      <tr>
+        <td>${fmt.date(r.date)}</td>
+        <td><span class="badge" style="${r.type === "PURCHASE" ? "background:rgba(16,185,129,.1);color:var(--green);border-color:rgba(16,185,129,.3)" : "background:rgba(239,68,68,.1);color:var(--red);border-color:rgba(239,68,68,.3)"}">${r.type}</span></td>
+        <td><span class="badge badge-${r.fuel}">${r.fuel}</span></td>
+        <td class="vol-val">${fmt.num(r.qty, 3)} L</td>
+        <td style="font-weight:700;color:${r.impact === "+" ? "var(--green)" : "var(--red)"};font-family:'IBM Plex Mono',monospace">${r.impact} ${fmt.num(r.qty, 3)} L</td>
+        <td style="color:var(--text-muted)">${r.notes || "—"}</td>
+      </tr>
+    `).join("");
+
+      } catch (err) {
+        console.error("Stock load error:", err);
+      }
+    }
+
+    async function adjustStock() {
+      const fuel = document.getElementById("adj-fuel").value;
+      const qty = parseFloat(document.getElementById("adj-qty").value);
+      if (isNaN(qty)) return Toast.show("Enter a valid quantity", "error");
+
+      const user = getCurrentUser();
+      if (!user || !user.id) {
+        Toast.show("Not authenticated", "error");
+        return;
+      }
+
+      // CRITICAL FIX: Ensure station_id is integer
+      const stationId = parseInt(user.id, 10);
+      if (isNaN(stationId)) {
+        Toast.show("Invalid user session", "error");
+        return;
+      }
+
+      try {
+        await Http.post("/stock/adjust", {
+          fuel_type: fuel,
+          quantity: qty,
+          station_id: stationId  // Send as integer
+        });
+        Toast.show("Stock adjusted successfully", "success");
+        Modal.close("adjustModal");
+        document.getElementById("adj-qty").value = "";
+        loadStock();
+      } catch (err) {
+        // error toast shown by Http.post
+      }
+    }
+
+    // ── Forecast helpers ────────────────────────────────────
+    function fmtForecastRow(d, color) {
+      return `<tr style="border-bottom:1px solid var(--border)">
+    <td style="padding:7px 8px;font-size:12px;font-family:'IBM Plex Mono',monospace">${d.date}</td>
+    <td style="padding:7px 8px;font-size:12px;color:var(--text-muted)">${d.day_label}</td>
+    <td style="padding:7px 8px;font-size:13px;text-align:right;font-weight:600;color:${color};font-family:'IBM Plex Mono',monospace">${fmt.num(d.predicted_sales, 0)}</td>
+  </tr>`;
+    }
+
+    function fmtForecastFoot(total, days, color) {
+      return `<tr style="border-top:2px solid var(--border)">
+    <td colspan="2" style="padding:8px;font-size:12px;font-weight:700;color:var(--text-muted)">${days}-Day Total</td>
+    <td style="padding:8px;font-size:14px;font-weight:800;text-align:right;color:${color};font-family:'IBM Plex Mono',monospace">${fmt.num(total, 0)} L</td>
+  </tr>`;
+    }
+
+    async function loadForecast() {
+      const days = parseInt(document.getElementById("forecastDays")?.value) || 7;
+      const startDate = document.getElementById("forecastStartDate")?.value || new Date().toISOString().slice(0, 10);
+
+      ["hsdForecastBody", "msForecastBody"].forEach(id => {
+        document.getElementById(id).innerHTML =
+          `<tr><td colspan="3" style="text-align:center;padding:20px;color:var(--text-muted)"><div class="loader"></div></td></tr>`;
+      });
+      ["hsdForecastFoot", "msForecastFoot"].forEach(id => {
+        document.getElementById(id).innerHTML = "";
+      });
+      document.getElementById("forecastMeta").innerHTML = "";
+
+      try {
+        const forecastResp = await Http.get(`/predict?days=${days}&start_date=${startDate}`);
+
+        // ── Model metadata ribbon ──
+        document.getElementById("forecastMeta").innerHTML = [
+          { label: "Model", value: forecastResp.model_type || "Gradient Boosting" },
+          { label: "MAPE", value: forecastResp.model_mape != null ? forecastResp.model_mape + "%" : "—" },
+          { label: "Trained on", value: forecastResp.trained_on || "—" },
+          { label: "Forecast from", value: forecastResp.predict_from || "—" },
+          { label: "Station", value: forecastResp.pump_name || "—" },
+          { label: "Horizon", value: days + " days" },
+        ].map(m => `
+      <div style="background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;
+           padding:8px 14px;font-size:11px;color:var(--text-muted)">
+        <div style="font-weight:700;margin-bottom:2px">${m.label}</div>
+        <div style="color:var(--text-primary);font-size:12px">${m.value}</div>
+      </div>`).join("");
+
+        // ── HSD table ──
+        const hsdRows = forecastResp.hsd_forecast || [];
+        const hsdTotal = hsdRows.reduce((a, d) => a + (d.predicted_sales || 0), 0);
+        document.getElementById("hsdForecastBody").innerHTML = hsdRows.length
+          ? hsdRows.map(d => fmtForecastRow(d, "#0ea5e9")).join("")
+          : `<tr><td colspan="3" style="text-align:center;padding:20px;color:var(--text-muted)">No data</td></tr>`;
+        if (hsdRows.length) document.getElementById("hsdForecastFoot").innerHTML = fmtForecastFoot(hsdTotal, days, "#0ea5e9");
+
+        // ── MS table ──
+        const msRows = forecastResp.ms_forecast || [];
+        const msTotal = msRows.reduce((a, d) => a + (d.predicted_sales || 0), 0);
+        document.getElementById("msForecastBody").innerHTML = msRows.length
+          ? msRows.map(d => fmtForecastRow(d, "#f59e0b")).join("")
+          : `<tr><td colspan="3" style="text-align:center;padding:20px;color:var(--text-muted)">No data</td></tr>`;
+        if (msRows.length) document.getElementById("msForecastFoot").innerHTML = fmtForecastFoot(msTotal, days, "#f59e0b");
+
+      } catch (err) {
+        console.error("Forecast load error:", err);
+        ["hsdForecastBody", "msForecastBody"].forEach(id => {
+          document.getElementById(id).innerHTML =
+            `<tr><td colspan="3" style="text-align:center;padding:20px;color:var(--red)">Failed to load forecast</td></tr>`;
+        });
+        Toast.show("Forecast error: " + (err.message || "Unknown error"), "error");
+      }
+    }
+
+    // ── Stock Sufficiency Calculator ─────────────────────────
+    async function calcSufficiency() {
+      const startVal = document.getElementById("suf-start").value;
+      const endVal = document.getElementById("suf-end").value;
+      const buffer = parseFloat(document.getElementById("suf-buffer").value) || 0;
+      const resultEl = document.getElementById("sufResult");
+
+      if (!startVal || !endVal) {
+        Toast.show("Please enter both start and end dates", "error");
+        return;
+      }
+      const start = new Date(startVal);
+      const end = new Date(endVal);
+      if (end <= start) {
+        Toast.show("End date must be after start date", "error");
+        return;
+      }
+
+      const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
+
+      resultEl.style.display = "block";
+      resultEl.innerHTML = `<div style="color:var(--text-muted);font-size:13px">⏳ Calculating for ${days} days…</div>`;
+
+      try {
+        const [forecastResp, stockResp] = await Promise.all([
+          Http.get(`/predict?days=${days}`),
+          Http.get("/stock")
+        ]);
+
+        const stockArr = stockResp.stock || [];
+        const hsdStock = parseFloat(stockArr.find(s => s.fuel_type === "HSD")?.current_stock) || 0;
+        const msStock = parseFloat(stockArr.find(s => s.fuel_type === "MS")?.current_stock) || 0;
+
+        const hsdRows = forecastResp.hsd_forecast || [];
+        const msRows = forecastResp.ms_forecast || [];
+
+        // Day-by-day running balance — find exact day stock runs out
+        function buildRunout(rows, currentStock, fuelLabel, color) {
+          let balance = currentStock - buffer;
+          let runoutDate = null;
+          let runoutDay = null;
+          let totalDemand = 0;
+          const rowsHtml = rows.map((d, i) => {
+            const pred = d.predicted_sales || 0;
+            totalDemand += pred;
+            balance -= pred;
+            const status = balance >= 0
+              ? `<span style="color:var(--green);font-weight:600">✅ ${fmt.num(balance, 0)} L left</span>`
+              : `<span style="color:#f87171;font-weight:600">❌ Deficit ${fmt.num(Math.abs(balance), 0)} L</span>`;
+            if (balance < 0 && !runoutDate) {
+              runoutDate = d.date;
+              runoutDay = i + 1;
+            }
+            return `<tr style="border-bottom:1px solid var(--border);${balance < 0 ? 'background:rgba(239,68,68,.05)' : ''}">
+          <td style="padding:6px 8px;font-size:12px;font-family:'IBM Plex Mono',monospace">${d.date}</td>
+          <td style="padding:6px 8px;font-size:12px;color:var(--text-muted)">${d.day_label}</td>
+          <td style="padding:6px 8px;font-size:12px;text-align:right;color:${color};font-family:'IBM Plex Mono',monospace">${fmt.num(pred, 0)}</td>
+          <td style="padding:6px 8px;font-size:12px;text-align:right">${status}</td>
+        </tr>`;
+          }).join("");
+
+          const summaryColor = runoutDate ? "#f87171" : "var(--green)";
+          const summaryText = runoutDate
+            ? `⚠️ Stock runs out on <strong>${runoutDate}</strong> (Day ${runoutDay}). Deficit: <strong>${fmt.num(Math.abs(balance), 0)} L</strong>. Order at least <strong>${fmt.num(totalDemand + buffer - currentStock, 0)} L</strong> to cover this period.`
+            : `✅ Stock is sufficient for the full ${days}-day period. Remaining balance: <strong>${fmt.num(balance, 0)} L</strong> (after ${buffer > 0 ? fmt.num(buffer, 0) + ' L buffer' : 'no buffer'}).`;
+
+          return `
+        <div style="margin-bottom:20px">
+          <div style="font-size:12px;font-weight:700;color:${color};text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">${fuelLabel}</div>
+          <div style="padding:10px 14px;border-radius:8px;margin-bottom:10px;font-size:13px;line-height:1.6;
+            background:${runoutDate ? 'rgba(239,68,68,.08)' : 'rgba(16,185,129,.08)'};
+            border:1px solid ${runoutDate ? 'rgba(239,68,68,.3)' : 'rgba(16,185,129,.3)'};
+            color:${summaryColor}">
+            ${summaryText}
+          </div>
+          <div style="max-height:240px;overflow-y:auto;border:1px solid var(--border);border-radius:8px">
+            <table style="width:100%;border-collapse:collapse">
+              <thead style="position:sticky;top:0;background:var(--bg-card)">
+                <tr style="border-bottom:1px solid var(--border)">
+                  <th style="text-align:left;padding:6px 8px;font-size:10px;color:var(--text-muted)">DATE</th>
+                  <th style="text-align:left;padding:6px 8px;font-size:10px;color:var(--text-muted)">DAY</th>
+                  <th style="text-align:right;padding:6px 8px;font-size:10px;color:var(--text-muted)">PREDICTED (L)</th>
+                  <th style="text-align:right;padding:6px 8px;font-size:10px;color:var(--text-muted)">RUNNING BALANCE</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>`;
+        }
+
+        const startFmt = start.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+        const endFmt = end.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+
+        resultEl.innerHTML = `
+      <div style="padding:12px 0 8px;border-top:1px solid var(--border);margin-top:4px">
+        <div style="font-size:13px;color:var(--text-muted);margin-bottom:16px">
+          Analysis for <strong style="color:var(--text-primary)">${startFmt} → ${endFmt}</strong>
+          (${days} days) &nbsp;|&nbsp; Buffer: <strong style="color:var(--text-primary)">${fmt.num(buffer, 0)} L</strong>
+          &nbsp;|&nbsp; HSD stock: <strong style="color:#0ea5e9">${fmt.num(hsdStock, 0)} L</strong>
+          &nbsp;|&nbsp; MS stock: <strong style="color:#f59e0b">${fmt.num(msStock, 0)} L</strong>
+        </div>
+        ${buildRunout(hsdRows, hsdStock, "⛽ HSD — High Speed Diesel", "#0ea5e9")}
+        ${buildRunout(msRows, msStock, "🔥 MS — Motor Spirit", "#f59e0b")}
+      </div>`;
+
+      } catch (err) {
+        resultEl.innerHTML = `<div style="color:var(--red);font-size:13px">❌ Calculation failed: ${err.message}</div>`;
+      }
+    }
+
+    // Set default dates (today → today+7)
+    (function setDefaultDates() {
+      const today = new Date();
+      const next7 = new Date(today); next7.setDate(today.getDate() + 7);
+      const todayStr = today.toISOString().slice(0, 10);
+      document.getElementById("suf-start").value = todayStr;
+      document.getElementById("suf-end").value = next7.toISOString().slice(0, 10);
+      document.getElementById("forecastStartDate").value = todayStr;
+    })();
+
+    loadStock();
+    loadForecast();
+  </script>
+</body>
+
+</html>

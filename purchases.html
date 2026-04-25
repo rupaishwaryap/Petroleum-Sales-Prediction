@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PetroSmart — Purchases</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="sidebar-mount"></div>
+
+<div class="main-content">
+  <header class="topbar">
+    <div class="topbar-left">
+      <div>
+        <div class="page-title">Purchase Management</div>
+        <div class="page-subtitle">Track fuel acquisition costs and supplier orders</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="live-badge"><div class="live-dot"></div>Live Data</div>
+      <select class="select-styled" id="monthFilter" onchange="loadPurchases()">
+        <option value="">All Months</option>
+      </select>
+      <button class="btn btn-primary" onclick="Modal.open('addModal')">＋ Add Purchase</button>
+    </div>
+  </header>
+
+  <main class="page-content">
+
+    <div class="kpi-grid">
+      <div class="kpi-card blue"><div class="kpi-icon">⛽</div><div class="kpi-label">Total HSD Purchased</div><div class="kpi-value" id="k-hsd-qty">—</div><div class="kpi-sub">Litres</div></div>
+      <div class="kpi-card amber"><div class="kpi-icon">🔥</div><div class="kpi-label">Total MS Purchased</div><div class="kpi-value" id="k-ms-qty">—</div><div class="kpi-sub">Litres</div></div>
+      <div class="kpi-card green"><div class="kpi-icon">💰</div><div class="kpi-label">HSD Purchase Cost</div><div class="kpi-value large" id="k-hsd-cost">—</div><div class="kpi-sub">Total spend</div></div>
+      <div class="kpi-card purple"><div class="kpi-icon">💸</div><div class="kpi-label">MS Purchase Cost</div><div class="kpi-value large" id="k-ms-cost">—</div><div class="kpi-sub">Total spend</div></div>
+      <div class="kpi-card red"><div class="kpi-icon">🧾</div><div class="kpi-label">Total Spend</div><div class="kpi-value large" id="k-total-cost">—</div><div class="kpi-sub">Combined HSD + MS</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><div class="card-title-dot"></div>Purchase Ledger</div>
+        <div class="card-filters">
+          <select class="select-styled" id="fuelFilter" onchange="loadPurchases()">
+            <option value="">All Fuels</option>
+            <option value="HSD">HSD (Diesel)</option>
+            <option value="MS">MS (Petrol)</option>
+          </select>
+          <input type="date" class="form-control" id="fromDate" style="width:150px" onchange="loadPurchases()">
+          <input type="date" class="form-control" id="toDate" style="width:150px" onchange="loadPurchases()">
+          <button class="btn btn-ghost btn-sm" onclick="clearFilters()">Clear</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Fuel Type</th>
+              <th>Quantity (L)</th>
+              <th>Unit Price (₹/L)</th>
+              <th>Total Cost (₹)</th>
+              <th>Supplier / Notes</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="purchasesTbody">
+            <tr><td colspan="7"><div class="empty-state"><div class="loader"></div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <span id="paginationInfo">Showing 0 of 0 entries</span>
+        <div class="page-btns" id="pageBtns"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ADD PURCHASE MODAL -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">🛒 Log Fuel Purchase</div>
+      <div class="modal-close" onclick="Modal.close('addModal')">✕</div>
+    </div>
+    <div class="modal-body">
+      <div class="fuel-tabs">
+        <div class="fuel-tab active-hsd" id="tab-HSD" onclick="selectFuel('HSD')">
+          <div class="fuel-tab-name">HSD</div>
+          <div class="fuel-tab-desc">High Speed Diesel</div>
+        </div>
+        <div class="fuel-tab" id="tab-MS" onclick="selectFuel('MS')">
+          <div class="fuel-tab-name">MS</div>
+          <div class="fuel-tab-desc">Motor Spirit (Petrol)</div>
+        </div>
+      </div>
+      <input type="hidden" id="inp-fuel-type" value="HSD">
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Purchase Date *</label>
+          <input type="date" id="f-date" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Quantity (Litres) *</label>
+          <input type="number" class="form-control" id="inp-qty" placeholder="0.000" step="0.001" oninput="calcTotal()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Unit Price (₹/L) *</label>
+          <input type="number" class="form-control" id="inp-price" placeholder="0.00" step="0.01" oninput="calcTotal()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Supplier Name</label>
+          <input type="text" class="form-control" id="inp-supplier" placeholder="Supplier / Tanker">
+        </div>
+      </div>
+      <div class="form-group" style="margin-top:12px">
+        <label class="form-label">Notes</label>
+        <input type="text" class="form-control" id="inp-notes" placeholder="Delivery notes, driver info...">
+      </div>
+      <div class="calc-display">
+        <div class="calc-item"><div class="calc-label">Quantity</div><div class="calc-value" id="calc-qty">0.000 L</div></div>
+        <div class="calc-item"><div class="calc-label">Unit Price</div><div class="calc-value" id="calc-price">₹0.00</div></div>
+        <div class="calc-item"><div class="calc-label">Total Cost</div><div class="calc-value total" id="calc-total">₹0.00</div></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="Modal.close('addModal')">Cancel</button>
+      <button class="btn btn-primary" id="savePurchaseBtn" onclick="savePurchase()">✓ Finalize Purchase →</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/core.js"></script>
+<script>
+// ── Auth guard ──────────────────────────────────────────
+const _user = requireAuth();
+if (!_user) throw new Error('Not authenticated');
+
+document.getElementById("sidebar-mount").innerHTML = renderSidebar("purchases.html");
+ThemeManager.init();
+
+let allData = [], page = 1, perPage = 15;
+
+function populateMonths() {
+  const sel = document.getElementById("monthFilter");
+  const now = new Date();
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    sel.innerHTML += `<option value="${d.toISOString().slice(0,7)}">${d.toLocaleString("en-IN",{month:"long",year:"numeric"})}</option>`;
+  }
+  document.getElementById("inp-date").value = new Date().toISOString().slice(0,10);
+}
+
+function selectFuel(f) {
+  document.getElementById("inp-fuel-type").value = f;
+  ["HSD","MS"].forEach(x => {
+    const t = document.getElementById(`tab-${x}`);
+    t.className = "fuel-tab" + (x===f ? ` active-${x.toLowerCase()}` : "");
+  });
+}
+
+function calcTotal() {
+  const q = parseFloat(document.getElementById("inp-qty").value)||0;
+  const p = parseFloat(document.getElementById("inp-price").value)||0;
+  document.getElementById("calc-qty").textContent   = q.toFixed(3) + " L";
+  document.getElementById("calc-price").textContent = "₹" + p.toFixed(2);
+  document.getElementById("calc-total").textContent = "₹" + (q*p).toLocaleString("en-IN",{minimumFractionDigits:2});
+}
+
+async function savePurchase() {
+  const btn = document.getElementById("savePurchaseBtn");
+  const user = getCurrentUser();
+
+  const payload = {
+    purchase_date: document.getElementById("f-date").value, // FIXED
+    fuel_type: document.getElementById("inp-fuel-type").value,
+    quantity: parseFloat(document.getElementById("inp-qty").value),
+    unit_price: parseFloat(document.getElementById("inp-price").value),
+    notes: document.getElementById("inp-notes").value.trim(),
+    station_id: user.id
+  };
+
+  if (!payload.purchase_date || !payload.quantity || !payload.unit_price)
+    return Toast.show("Fill all required fields","error");
+
+  btn.disabled = true;
+
+  try {
+    await Http.post("/purchases", payload); // IMPORTANT
+    Toast.show("Purchase saved ✓","success");
+    Modal.close("addModal");
+    loadPurchases();
+  } catch(e) {
+    console.error(e);
+  }
+
+  btn.disabled = false;
+}
+
+async function deletePurchase(id) {
+  if (!confirm("Delete this purchase? Stock will be adjusted.")) return;
+  await Http.del(`/purchases/${id}`);
+  Toast.show("Purchase deleted","info");
+  loadPurchases();
+}
+
+function clearFilters() {
+  document.getElementById("fuelFilter").value = "";
+  document.getElementById("fromDate").value = "";
+  document.getElementById("toDate").value = "";
+  loadPurchases();
+}
+
+function renderTable(data) {
+  const tbody = document.getElementById("purchasesTbody");
+  if (!data.length) {
+    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">🛒</div><div class="empty-text">No purchases logged yet</div><div class="empty-sub">Click "+ Add Purchase" to start tracking</div></div></td></tr>`;
+    return;
+  }
+  const start = (page-1)*perPage, slice = data.slice(start, start+perPage);
+  tbody.innerHTML = slice.map(r => `
+    <tr>
+      <td>${fmt.date(r.date)}</td>
+      <td><span class="badge badge-${r.fuel_type}">${r.fuel_type}</span></td>
+      <td class="vol-val">${fmt.num(r.quantity,3)} L</td>
+      <td>₹${parseFloat(r.unit_price).toFixed(2)}</td>
+      <td class="cost-val">${fmt.currency(r.total_cost)}</td>
+      <td>${r.notes||"—"}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deletePurchase(${r.id})">🗑 Delete</button></td>
+    </tr>
+  `).join("");
+
+  const total = data.length;
+  document.getElementById("paginationInfo").textContent = `Showing ${Math.min(start+1,total)}–${Math.min(start+perPage,total)} of ${total} entries`;
+  const pages = Math.ceil(total/perPage);
+  const pb = document.getElementById("pageBtns");
+  pb.innerHTML = "";
+  for (let i=1;i<=pages;i++) {
+    const b = document.createElement("div");
+    b.className = "page-btn" + (i===page?" active":"");
+    b.textContent = i;
+    b.onclick = () => { page=i; renderTable(data); };
+    pb.appendChild(b);
+  }
+}
+
+async function loadPurchases() {
+  page = 1;
+  const month = document.getElementById("monthFilter").value;
+  const fuel  = document.getElementById("fuelFilter").value;
+  const from  = document.getElementById("fromDate").value;
+  const to    = document.getElementById("toDate").value;
+
+  let qs = "?";
+  if (month) qs += `month=${month}&`;
+  if (fuel)  qs += `fuel_type=${fuel}&`;
+  if (from)  qs += `from_date=${from}&`;
+  if (to)    qs += `to_date=${to}&`;
+
+  try {
+    const data = await Http.get("/purchases" + qs);
+    allData = data.purchases || [];
+    const s = data.summary || {};
+
+    document.getElementById("k-hsd-qty").textContent    = fmt.num(s.hsd_qty   || 0, 0) + " L";
+    document.getElementById("k-ms-qty").textContent     = fmt.num(s.ms_qty    || 0, 0) + " L";
+    document.getElementById("k-hsd-cost").textContent   = fmt.short(s.hsd_cost  || 0);
+    document.getElementById("k-ms-cost").textContent    = fmt.short(s.ms_cost   || 0);
+    document.getElementById("k-total-cost").textContent = fmt.short(s.total_cost || 0);
+
+    renderTable(allData);
+  } catch(err) {
+    // Error toast shown by Http.get
+  }
+}
+
+populateMonths();
+loadPurchases();
+</script>
+</body>
+</html>

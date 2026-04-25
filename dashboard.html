@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PetroSmart — Dashboard</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+
+  <div id="sidebar-mount"></div>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div>
+          <div class="page-title">Dashboard</div>
+          <div class="page-subtitle">Petrol Pump Overview</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="live-badge">
+          <div class="live-dot"></div>Live Data
+        </div>
+        <select class="select-styled" id="monthFilter" onchange="loadDashboard()">
+          <option value="">All Months</option>
+        </select>
+      </div>
+    </header>
+
+    <main class="page-content">
+
+      <!-- ── GB Forecast Card — TOP ────────────────────────── -->
+      <div class="card" style="margin-bottom:24px">
+        <div class="card-header" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div class="card-title">
+            <div class="card-title-dot"></div>🤖 Sales Forecast — XGBoost
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <div>
+              <label
+                style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:3px">Start
+                Date</label>
+              <input type="date" id="dashForecastStart" class="form-control" style="width:150px;font-size:13px">
+            </div>
+            <div>
+              <label
+                style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:3px">Days</label>
+              <input type="number" id="dashForecastDays" class="form-control" style="width:80px;font-size:13px" min="1"
+                max="365" value="7">
+            </div>
+            <div style="margin-top:16px">
+              <button class="btn btn-primary" style="font-size:12px" onclick="loadDashForecast()">⚡ Predict</button>
+            </div>
+          </div>
+        </div>
+        <div id="dashForecastMeta" style="display:flex;gap:12px;padding:0 20px 14px;flex-wrap:wrap"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0 20px 20px">
+          <div>
+            <div
+              style="font-size:11px;font-weight:700;color:#0ea5e9;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">
+              ⛽ HSD</div>
+            <table style="width:100%;border-collapse:collapse">
+              <thead>
+                <tr style="border-bottom:1px solid var(--border)">
+                  <th style="text-align:left;padding:5px 8px;font-size:10px;color:var(--text-muted)">Date</th>
+                  <th style="text-align:left;padding:5px 8px;font-size:10px;color:var(--text-muted)">Day</th>
+                  <th style="text-align:right;padding:5px 8px;font-size:10px;color:var(--text-muted)">Predicted (L)</th>
+                </tr>
+              </thead>
+              <tbody id="dashHsdBody">
+                <tr>
+                  <td colspan="3" style="text-align:center;padding:16px;color:var(--text-muted)">Loading…</td>
+                </tr>
+              </tbody>
+              <tfoot id="dashHsdFoot"></tfoot>
+            </table>
+          </div>
+          <div>
+            <div
+              style="font-size:11px;font-weight:700;color:#f59e0b;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">
+              🔥 MS</div>
+            <table style="width:100%;border-collapse:collapse">
+              <thead>
+                <tr style="border-bottom:1px solid var(--border)">
+                  <th style="text-align:left;padding:5px 8px;font-size:10px;color:var(--text-muted)">Date</th>
+                  <th style="text-align:left;padding:5px 8px;font-size:10px;color:var(--text-muted)">Day</th>
+                  <th style="text-align:right;padding:5px 8px;font-size:10px;color:var(--text-muted)">Predicted (L)</th>
+                </tr>
+              </thead>
+              <tbody id="dashMsBody">
+                <tr>
+                  <td colspan="3" style="text-align:center;padding:16px;color:var(--text-muted)">Loading…</td>
+                </tr>
+              </tbody>
+              <tfoot id="dashMsFoot"></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="kpi-grid" id="kpiGrid">
+        <div class="kpi-card blue">
+          <div class="kpi-icon">⛽</div>
+          <div class="kpi-label">HSD Stock</div>
+          <div class="kpi-value" id="kpi-hsd-stock">—</div>
+          <div class="kpi-sub">Current inventory</div>
+        </div>
+        <div class="kpi-card amber">
+          <div class="kpi-icon">🔥</div>
+          <div class="kpi-label">MS Stock</div>
+          <div class="kpi-value" id="kpi-ms-stock">—</div>
+          <div class="kpi-sub">Current inventory</div>
+        </div>
+        <div class="kpi-card green">
+          <div class="kpi-icon">💰</div>
+          <div class="kpi-label">Total Revenue</div>
+          <div class="kpi-value large" id="kpi-revenue">—</div>
+          <div class="kpi-sub">All time sales</div>
+        </div>
+        <div class="kpi-card purple">
+          <div class="kpi-icon">📦</div>
+          <div class="kpi-label">Total Purchase Cost</div>
+          <div class="kpi-value large" id="kpi-purchase">—</div>
+          <div class="kpi-sub">All time purchases</div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-title">📈 Monthly Sales Revenue (₹)</div>
+          <div class="chart-wrap"><canvas id="revenueChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">⛽ Monthly Sales Volume (L)</div>
+          <div class="chart-wrap"><canvas id="volumeChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-title">🛒 HSD vs MS Sales Split</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="splitChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">📦 Purchase vs Sales Trend (₹)</div>
+          <div class="chart-wrap"><canvas id="pvsChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Quick links -->
+      <div class="kpi-grid">
+        <div class="kpi-card blue" style="cursor:pointer" onclick="location.href='purchases.html'">
+          <div class="kpi-icon">🛒</div>
+          <div class="kpi-label">Purchases</div>
+          <div class="kpi-value" id="q-purchases">—</div>
+          <div class="kpi-sub">Total entries → click to manage</div>
+        </div>
+        <div class="kpi-card amber" style="cursor:pointer" onclick="location.href='sales.html'">
+          <div class="kpi-icon">⛽</div>
+          <div class="kpi-label">Sales Entries</div>
+          <div class="kpi-value" id="q-sales">—</div>
+          <div class="kpi-sub">Total nozzle readings</div>
+        </div>
+        <div class="kpi-card green" style="cursor:pointer" onclick="location.href='stock.html'">
+          <div class="kpi-icon">🗄️</div>
+          <div class="kpi-label">Stock Status</div>
+          <div class="kpi-value" id="q-stock">Live</div>
+          <div class="kpi-sub">View live inventory</div>
+        </div>
+        <div class="kpi-card purple" style="cursor:pointer" onclick="location.href='reports.html'">
+          <div class="kpi-icon">📈</div>
+          <div class="kpi-label">Reports</div>
+          <div class="kpi-value">View</div>
+          <div class="kpi-sub">Analytics & insights</div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="js/core.js"></script>
+  <script>
+    // ── Auth guard ──────────────────────────────────────────
+    const _user = requireAuth();
+    if (!_user) throw new Error('Not authenticated');
+
+    document.getElementById("sidebar-mount").innerHTML = renderSidebar("dashboard.html");
+    ThemeManager.init();
+
+    let rChart, vChart, sChart, pvChart;
+
+    function populateMonths() {
+      const sel = document.getElementById("monthFilter");
+      const now = new Date();
+      for (let i = 0; i < 12; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const val = d.toISOString().slice(0, 7);
+        const lbl = d.toLocaleString("en-IN", { month: "long", year: "numeric" });
+        sel.innerHTML += `<option value="${val}">${lbl}</option>`;
+      }
+    }
+
+    function getChartColors() {
+      return document.documentElement.getAttribute("data-theme") === "dark"
+        ? { grid: "rgba(30,77,140,.3)", text: "#8aafd4" }
+        : { grid: "rgba(37,99,176,.1)", text: "#2563b0" };
+    }
+
+    function makeChart(id, type, labels, datasets, extraOptions = {}) {
+      const ctx = document.getElementById(id).getContext("2d");
+      const c = getChartColors();
+      return new Chart(ctx, {
+        type,
+        data: { labels, datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: c.text, font: { family: "IBM Plex Sans", size: 11 }, boxWidth: 12 } }
+          },
+          scales: type !== "doughnut" ? {
+            x: { ticks: { color: c.text, font: { size: 10 } }, grid: { color: c.grid } },
+            y: { ticks: { color: c.text, font: { size: 10 } }, grid: { color: c.grid } }
+          } : undefined,
+          ...extraOptions
+        }
+      });
+    }
+
+    async function loadDashboard() {
+      const month = document.getElementById("monthFilter").value;
+
+      try {
+        // Fetch reports (includes kpi + stock + trends), sales count, purchases count
+        const [rep, salesResp, purchResp] = await Promise.all([
+          Http.get("/reports"),
+          Http.get("/sales" + (month ? `?month=${month}` : "")),
+          Http.get("/purchases" + (month ? `?month=${month}` : ""))
+        ]);
+
+        // ── Stock KPIs from /reports response ──────────────
+        const stockArr = rep.stock || [];
+        const hsd = stockArr.find(s => s.fuel_type === "HSD");
+        const ms = stockArr.find(s => s.fuel_type === "MS");
+        document.getElementById("kpi-hsd-stock").textContent = fmt.num(hsd?.current_stock || 0, 0) + " L";
+        document.getElementById("kpi-ms-stock").textContent = fmt.num(ms?.current_stock || 0, 0) + " L";
+
+        // ── Revenue / Purchase KPIs ────────────────────────
+        document.getElementById("kpi-revenue").textContent = fmt.short(rep.kpi?.total_revenue || 0);
+        document.getElementById("kpi-purchase").textContent = fmt.short(rep.kpi?.total_purchase_cost || 0);
+
+        // ── Quick link counts ──────────────────────────────
+        document.getElementById("q-purchases").textContent = (purchResp.purchases || []).length;
+        document.getElementById("q-sales").textContent = (salesResp.sales || []).length;
+
+        // ── Chart data ────────────────────────────────────
+        const trends = rep.sales_trends || [];
+        const pt = rep.purchase_trends || [];
+
+        // Build unified period list
+        const allPeriods = [...new Set([
+          ...trends.map(t => t.period),
+          ...pt.map(t => t.period)
+        ])].filter(Boolean).sort().slice(-6);
+
+        const hsdRev = allPeriods.map(p => parseFloat(trends.find(t => t.period === p && t.fuel_type === "HSD")?.revenue || 0));
+        const msRev = allPeriods.map(p => parseFloat(trends.find(t => t.period === p && t.fuel_type === "MS")?.revenue || 0));
+        const hsdVol = allPeriods.map(p => parseFloat(trends.find(t => t.period === p && t.fuel_type === "HSD")?.volume || 0));
+        const msVol = allPeriods.map(p => parseFloat(trends.find(t => t.period === p && t.fuel_type === "MS")?.volume || 0));
+        const ptHsd = allPeriods.map(p => parseFloat(pt.find(t => t.period === p && t.fuel_type === "HSD")?.cost || 0));
+        const ptMs = allPeriods.map(p => parseFloat(pt.find(t => t.period === p && t.fuel_type === "MS")?.cost || 0));
+
+        const lbls = allPeriods.map(p => {
+          try { return new Date(p).toLocaleString("en-IN", { month: "short", year: "2-digit" }); }
+          catch { return p; }
+        });
+
+        if (rChart) rChart.destroy();
+        if (vChart) vChart.destroy();
+        if (sChart) sChart.destroy();
+        if (pvChart) pvChart.destroy();
+
+        rChart = makeChart("revenueChart", "bar", lbls, [
+          { label: "HSD", data: hsdRev, backgroundColor: "rgba(14,165,233,.7)", borderColor: "#0ea5e9", borderWidth: 1, borderRadius: 4 },
+          { label: "MS", data: msRev, backgroundColor: "rgba(245,158,11,.7)", borderColor: "#f59e0b", borderWidth: 1, borderRadius: 4 }
+        ]);
+        vChart = makeChart("volumeChart", "line", lbls, [
+          { label: "HSD", data: hsdVol, borderColor: "#0ea5e9", backgroundColor: "rgba(14,165,233,.1)", tension: .4, fill: true, pointBackgroundColor: "#0ea5e9" },
+          { label: "MS", data: msVol, borderColor: "#f59e0b", backgroundColor: "rgba(245,158,11,.1)", tension: .4, fill: true, pointBackgroundColor: "#f59e0b" }
+        ]);
+
+        const totHsd = hsdRev.reduce((a, b) => a + b, 0);
+        const totMs = msRev.reduce((a, b) => a + b, 0);
+        sChart = makeChart("splitChart", "doughnut", ["HSD", "MS"], [{
+          data: [totHsd, totMs],
+          backgroundColor: ["rgba(14,165,233,.8)", "rgba(245,158,11,.8)"],
+          borderColor: ["#0ea5e9", "#f59e0b"], borderWidth: 2
+        }], { cutout: "65%" });
+
+        pvChart = makeChart("pvsChart", "bar", lbls, [
+          { label: "HSD Purchase", data: ptHsd, backgroundColor: "rgba(14,165,233,.4)", borderColor: "#0ea5e9", borderWidth: 1, borderRadius: 3 },
+          { label: "MS Purchase", data: ptMs, backgroundColor: "rgba(245,158,11,.4)", borderColor: "#f59e0b", borderWidth: 1, borderRadius: 3 },
+          { label: "HSD Sales", data: hsdRev, backgroundColor: "rgba(14,165,233,.8)", borderColor: "#0ea5e9", borderWidth: 1, borderRadius: 3 },
+          { label: "MS Sales", data: msRev, backgroundColor: "rgba(245,158,11,.8)", borderColor: "#f59e0b", borderWidth: 1, borderRadius: 3 }
+        ]);
+
+      } catch (err) {
+        console.error("Dashboard load error:", err);
+      }
+    }
+
+    // ── Dashboard Forecast ───────────────────────────────
+    function dashForecastRow(d, color) {
+      return `<tr style="border-bottom:1px solid var(--border)">
+        <td style="padding:6px 8px;font-size:11px;font-family:'IBM Plex Mono',monospace">${d.date}</td>
+        <td style="padding:6px 8px;font-size:11px;color:var(--text-muted)">${d.day_label}</td>
+        <td style="padding:6px 8px;font-size:12px;text-align:right;font-weight:600;color:${color};font-family:'IBM Plex Mono',monospace">${fmt.num(d.predicted_sales, 0)}</td>
+      </tr>`;
+    }
+
+    async function loadDashForecast() {
+      const days = parseInt(document.getElementById("dashForecastDays")?.value) || 7;
+      const startDate = document.getElementById("dashForecastStart")?.value || new Date().toISOString().slice(0, 10);
+      ["dashHsdBody", "dashMsBody"].forEach(id => {
+        document.getElementById(id).innerHTML =
+          `<tr><td colspan="3" style="text-align:center;padding:16px;color:var(--text-muted)">Loading…</td></tr>`;
+      });
+      ["dashHsdFoot", "dashMsFoot"].forEach(id => { document.getElementById(id).innerHTML = ""; });
+      document.getElementById("dashForecastMeta").innerHTML = "";
+
+      try {
+        const r = await Http.get(`/predict?days=${days}&start_date=${startDate}`);
+
+        document.getElementById("dashForecastMeta").innerHTML = [
+          { label: "Model", value: r.model_type || "GB" },
+          { label: "MAPE", value: r.model_mape != null ? r.model_mape + "%" : "—" },
+          { label: "From", value: r.predict_from || "—" },
+          { label: "Station", value: r.pump_name || "—" },
+          { label: "Horizon", value: days + " days" },
+        ].map(m => `<div style="background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;
+             padding:6px 12px;font-size:11px;color:var(--text-muted)">
+          <div style="font-weight:700;margin-bottom:1px">${m.label}</div>
+          <div style="color:var(--text-primary);font-size:11px">${m.value}</div>
+        </div>`).join("");
+
+        const hsdRows = r.hsd_forecast || [];
+        const hsdTotal = hsdRows.reduce((a, d) => a + (d.predicted_sales || 0), 0);
+        document.getElementById("dashHsdBody").innerHTML = hsdRows.length
+          ? hsdRows.map(d => dashForecastRow(d, "#0ea5e9")).join("")
+          : `<tr><td colspan="3" style="text-align:center;padding:16px;color:var(--text-muted)">No data</td></tr>`;
+        if (hsdRows.length) document.getElementById("dashHsdFoot").innerHTML =
+          `<tr style="border-top:2px solid var(--border)"><td colspan="2" style="padding:7px 8px;font-size:11px;font-weight:700;color:var(--text-muted)">${days}-Day Total</td>
+           <td style="padding:7px 8px;font-size:13px;font-weight:800;text-align:right;color:#0ea5e9;font-family:'IBM Plex Mono',monospace">${fmt.num(hsdTotal, 0)} L</td></tr>`;
+
+        const msRows = r.ms_forecast || [];
+        const msTotal = msRows.reduce((a, d) => a + (d.predicted_sales || 0), 0);
+        document.getElementById("dashMsBody").innerHTML = msRows.length
+          ? msRows.map(d => dashForecastRow(d, "#f59e0b")).join("")
+          : `<tr><td colspan="3" style="text-align:center;padding:16px;color:var(--text-muted)">No data</td></tr>`;
+        if (msRows.length) document.getElementById("dashMsFoot").innerHTML =
+          `<tr style="border-top:2px solid var(--border)"><td colspan="2" style="padding:7px 8px;font-size:11px;font-weight:700;color:var(--text-muted)">${days}-Day Total</td>
+           <td style="padding:7px 8px;font-size:13px;font-weight:800;text-align:right;color:#f59e0b;font-family:'IBM Plex Mono',monospace">${fmt.num(msTotal, 0)} L</td></tr>`;
+
+      } catch (err) {
+        ["dashHsdBody", "dashMsBody"].forEach(id => {
+          document.getElementById(id).innerHTML =
+            `<tr><td colspan="3" style="text-align:center;padding:16px;color:var(--red)">Failed to load</td></tr>`;
+        });
+      }
+    }
+
+    populateMonths();
+    document.getElementById("dashForecastStart").value = new Date().toISOString().slice(0, 10);
+    loadDashboard();
+    loadDashForecast();
+  </script>
+</body>
+
+</html>

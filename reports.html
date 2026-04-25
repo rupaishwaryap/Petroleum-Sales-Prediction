@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PetroSmart — Reports</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div id="sidebar-mount"></div>
+
+<div class="main-content">
+  <header class="topbar">
+    <div class="topbar-left">
+      <div>
+        <div class="page-title">Reports & Analytics</div>
+        <div class="page-subtitle">Business intelligence for your filling station</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="live-badge"><div class="live-dot"></div>Live Data</div>
+      <select class="select-styled" id="periodFilter" onchange="loadReports()">
+        <option value="month">Monthly</option>
+        <option value="day">Daily</option>
+        <option value="year">Yearly</option>
+      </select>
+    </div>
+  </header>
+
+  <main class="page-content">
+
+    <!-- Overall KPIs -->
+    <div class="kpi-grid" id="kpiRow">
+      <div class="kpi-card blue"><div class="kpi-icon">💰</div><div class="kpi-label">Total Revenue</div><div class="kpi-value large" id="r-rev">—</div><div class="kpi-sub">All sales value</div></div>
+      <div class="kpi-card amber"><div class="kpi-icon">🛒</div><div class="kpi-label">Total Purchase Cost</div><div class="kpi-value large" id="r-pur">—</div><div class="kpi-sub">All acquisitions</div></div>
+      <div class="kpi-card green"><div class="kpi-icon">📊</div><div class="kpi-label">Gross Margin</div><div class="kpi-value large" id="r-margin">—</div><div class="kpi-sub">Revenue − Cost</div></div>
+      <div class="kpi-card purple"><div class="kpi-icon">⛽</div><div class="kpi-label">Total Volume Sold</div><div class="kpi-value large" id="r-vol">—</div><div class="kpi-sub">HSD + MS litres</div></div>
+    </div>
+
+    <!-- Charts row 1 -->
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-title">📈 Revenue Trend (₹)</div>
+        <div class="chart-wrap"><canvas id="revChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">⛽ Volume Trend (Litres)</div>
+        <div class="chart-wrap"><canvas id="volChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Charts row 2 -->
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-title">💸 Purchase Cost Trend (₹)</div>
+        <div class="chart-wrap"><canvas id="purChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">📉 Revenue vs Purchase Cost</div>
+        <div class="chart-wrap"><canvas id="compareChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Fuel Split -->
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-title">🥧 HSD vs MS Revenue Share</div>
+        <div class="chart-wrap" style="height:200px"><canvas id="pieRev"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">🥧 HSD vs MS Volume Share</div>
+        <div class="chart-wrap" style="height:200px"><canvas id="pieVol"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Prediction -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><div class="card-title-dot"></div>7-Day Sales Forecast (Moving Average Model)</div>
+        <div style="display:flex;gap:10px">
+          <select class="select-styled" id="predFuel" onchange="loadPrediction()">
+            <option value="HSD">HSD</option>
+            <option value="MS">MS</option>
+          </select>
+          <button class="btn btn-ghost btn-sm" onclick="loadPrediction()">↺ Refresh</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="predSection">
+          <div class="empty-state"><div class="loader"></div></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="js/core.js"></script>
+<script>
+// ── Auth guard ──────────────────────────────────────────
+const _user = requireAuth();
+if (!_user) throw new Error('Not authenticated');
+
+document.getElementById("sidebar-mount").innerHTML = renderSidebar("reports.html");
+ThemeManager.init();
+
+let charts = {};
+
+function cc() {
+  return document.documentElement.getAttribute("data-theme")==="dark"
+    ? {grid:"rgba(30,77,140,.3)",text:"#8aafd4"}
+    : {grid:"rgba(37,99,176,.1)",text:"#2563b0"};
+}
+
+function makeC(id, type, labels, datasets, opts={}) {
+  if (charts[id]) charts[id].destroy();
+  const c = cc();
+  charts[id] = new Chart(document.getElementById(id).getContext("2d"), {
+    type,
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: c.text, font: { family: "IBM Plex Sans", size: 11 }, boxWidth: 12 } } },
+      scales: type !== "doughnut" ? {
+        x: { ticks: { color: c.text, font: { size: 10 } }, grid: { color: c.grid } },
+        y: { ticks: { color: c.text, font: { size: 10 } }, grid: { color: c.grid } }
+      } : undefined,
+      ...opts
+    }
+  });
+}
+
+async function loadReports() {
+  const period = document.getElementById("periodFilter").value;
+  try {
+    const rep = await Http.get(`/reports?period=${period}`);
+    const t   = rep.sales_trends    || [];
+    const pt  = rep.purchase_trends || [];
+    const kpi = rep.kpi             || {};
+
+    const allPeriods = [...new Set([...t, ...pt].map(x => x.period))].filter(Boolean).sort().slice(-12);
+    const lbls = allPeriods.map(p => {
+      try { return new Date(p).toLocaleString("en-IN", { month: "short", year: "2-digit" }); }
+      catch { return p; }
+    });
+
+    const hsdR = p => parseFloat(t.find(x => x.period===p && x.fuel_type==="HSD")?.revenue || 0);
+    const msR  = p => parseFloat(t.find(x => x.period===p && x.fuel_type==="MS" )?.revenue || 0);
+    const hsdV = p => parseFloat(t.find(x => x.period===p && x.fuel_type==="HSD")?.volume  || 0);
+    const msV  = p => parseFloat(t.find(x => x.period===p && x.fuel_type==="MS" )?.volume  || 0);
+    const hsdC = p => parseFloat(pt.find(x => x.period===p && x.fuel_type==="HSD")?.cost   || 0);
+    const msC  = p => parseFloat(pt.find(x => x.period===p && x.fuel_type==="MS" )?.cost   || 0);
+
+    // KPIs
+    document.getElementById("r-rev").textContent    = fmt.short(kpi.total_revenue       || 0);
+    document.getElementById("r-pur").textContent    = fmt.short(kpi.total_purchase_cost || 0);
+    document.getElementById("r-margin").textContent = fmt.short(kpi.gross_margin        || 0);
+    document.getElementById("r-vol").textContent    = fmt.num(kpi.total_volume          || 0, 0) + " L";
+
+    // Charts
+    makeC("revChart","bar",lbls,[
+      {label:"HSD",data:allPeriods.map(hsdR),backgroundColor:"rgba(14,165,233,.7)",borderColor:"#0ea5e9",borderWidth:1,borderRadius:4},
+      {label:"MS", data:allPeriods.map(msR), backgroundColor:"rgba(245,158,11,.7)",borderColor:"#f59e0b",borderWidth:1,borderRadius:4}
+    ]);
+    makeC("volChart","line",lbls,[
+      {label:"HSD",data:allPeriods.map(hsdV),borderColor:"#0ea5e9",backgroundColor:"rgba(14,165,233,.1)",tension:.4,fill:true},
+      {label:"MS", data:allPeriods.map(msV), borderColor:"#f59e0b",backgroundColor:"rgba(245,158,11,.1)",tension:.4,fill:true}
+    ]);
+    makeC("purChart","bar",lbls,[
+      {label:"HSD Cost",data:allPeriods.map(hsdC),backgroundColor:"rgba(14,165,233,.5)",borderColor:"#0ea5e9",borderWidth:1,borderRadius:4},
+      {label:"MS Cost", data:allPeriods.map(msC), backgroundColor:"rgba(245,158,11,.5)",borderColor:"#f59e0b",borderWidth:1,borderRadius:4}
+    ]);
+    makeC("compareChart","line",lbls,[
+      {label:"Revenue",      data:allPeriods.map(p=>hsdR(p)+msR(p)),borderColor:"var(--green)",backgroundColor:"rgba(16,185,129,.1)",tension:.4,fill:true},
+      {label:"Purchase Cost",data:allPeriods.map(p=>hsdC(p)+msC(p)),borderColor:"var(--red)",  backgroundColor:"rgba(239,68,68,.08)",tension:.4,fill:true}
+    ]);
+
+    const totHsdR = allPeriods.reduce((a,p)=>a+hsdR(p),0);
+    const totMsR  = allPeriods.reduce((a,p)=>a+msR(p), 0);
+    const totHsdV = allPeriods.reduce((a,p)=>a+hsdV(p),0);
+    const totMsV  = allPeriods.reduce((a,p)=>a+msV(p), 0);
+
+    makeC("pieRev","doughnut",["HSD","MS"],[{
+      data:[totHsdR,totMsR],
+      backgroundColor:["rgba(14,165,233,.8)","rgba(245,158,11,.8)"],
+      borderColor:["#0ea5e9","#f59e0b"],borderWidth:2
+    }],{cutout:"60%"});
+    makeC("pieVol","doughnut",["HSD","MS"],[{
+      data:[totHsdV,totMsV],
+      backgroundColor:["rgba(14,165,233,.8)","rgba(245,158,11,.8)"],
+      borderColor:["#0ea5e9","#f59e0b"],borderWidth:2
+    }],{cutout:"60%"});
+
+    loadPrediction();
+  } catch(err) {
+    console.error("Reports load error:", err);
+  }
+}
+
+async function loadPrediction() {
+  const fuel = document.getElementById("predFuel").value;
+  const sec  = document.getElementById("predSection");
+  sec.innerHTML = '<div class="empty-state"><div class="loader"></div></div>';
+  try {
+    // Http.get automatically appends station_id
+    const data = await Http.get(`/predict?fuel_type=${fuel}`);
+    const fc   = data.forecast_7day || [];
+    const avg  = data.avg_daily_sales || 0;
+    const lbls = fc.map(f => `Day ${f.day}`);
+    const vals = fc.map(f => f.predicted_sales);
+
+    sec.innerHTML = `
+      <div style="display:flex;gap:16px;margin-bottom:16px;flex-wrap:wrap">
+        <div style="background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;padding:12px 20px;text-align:center">
+          <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px">Avg Daily Sales (${fuel})</div>
+          <div class="vol-val" style="font-size:22px;margin-top:4px">${fmt.num(avg,0)} L/day</div>
+        </div>
+        <div style="background:rgba(139,92,246,.08);border:1px solid rgba(139,92,246,.2);border-radius:8px;padding:12px 20px;font-size:12px;color:var(--purple);max-width:340px">
+          <strong>📊 Model:</strong> ${data.note || '7-day moving average'}
+        </div>
+      </div>
+      <div style="height:180px"><canvas id="predChart"></canvas></div>
+    `;
+    const c = cc();
+    new Chart(document.getElementById("predChart").getContext("2d"), {
+      type: "bar",
+      data: {
+        labels: lbls,
+        datasets: [
+          { label:`${fuel} Forecast (L)`, data:vals, backgroundColor:"rgba(139,92,246,.6)", borderColor:"#8b5cf6", borderWidth:1, borderRadius:4 },
+          { label:"Avg", data:Array(7).fill(avg), type:"line", borderColor:"var(--accent)", borderDash:[5,5], tension:0, pointRadius:0 }
+        ]
+      },
+      options: {
+        responsive:true, maintainAspectRatio:false,
+        plugins:{legend:{labels:{color:c.text,font:{family:"IBM Plex Sans",size:11},boxWidth:12}}},
+        scales:{
+          x:{ticks:{color:c.text,font:{size:10}},grid:{color:c.grid}},
+          y:{ticks:{color:c.text,font:{size:10}},grid:{color:c.grid}}
+        }
+      }
+    });
+  } catch(err) {
+    sec.innerHTML = `<div class="empty-state"><div class="empty-icon">📊</div><div class="empty-text">Forecast unavailable</div><div class="empty-sub">Add more sales data to enable predictions</div></div>`;
+  }
+}
+
+loadReports();
+</script>
+</body>
+</html>

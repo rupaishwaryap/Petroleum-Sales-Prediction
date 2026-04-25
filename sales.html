@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PetroSmart — Sales Entry</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="sidebar-mount"></div>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div>
+          <div class="page-title">Sales Entry — Nozzle Readings</div>
+          <div class="page-subtitle">Enter meter readings to calculate and record fuel sales</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="live-badge"><div class="live-dot"></div>Live Data</div>
+        <select class="select-styled" id="monthFilter" onchange="loadSales()">
+          <option value="">All Months</option>
+        </select>
+      </div>
+    </header>
+
+    <main class="page-content">
+
+      <!-- Entry Form -->
+      <div class="card" style="margin-bottom:24px">
+        <div class="card-header">
+          <div class="card-title">
+            <div class="card-title-dot"></div>New Sales Entry
+          </div>
+          <div style="font-size:12px;color:var(--text-muted)">Net Sales = Closing − Opening − Testing</div>
+        </div>
+        <div class="card-body">
+          <!-- Fuel selector -->
+          <div class="fuel-tabs" style="max-width:400px;margin-bottom:20px">
+            <div class="fuel-tab active-ms" id="tab-MS" onclick="selectFuel('MS')">
+              <div class="fuel-tab-name" style="color:var(--ms-color)">Petrol (MS)</div>
+              <div class="fuel-tab-desc">Motor Spirit</div>
+            </div>
+            <div class="fuel-tab" id="tab-HSD" onclick="selectFuel('HSD')">
+              <div class="fuel-tab-name">Diesel (HSD)</div>
+              <div class="fuel-tab-desc">High Speed Diesel</div>
+            </div>
+          </div>
+          <input type="hidden" id="sf-fuel" value="MS">
+
+          <!-- Stock warning -->
+          <div id="stockWarning" style="display:none;margin-bottom:16px;padding:10px 14px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);border-radius:8px;font-size:13px;color:var(--amber)">
+            ⚠️ Available Stock: <strong id="availableStock">—</strong>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Date *</label>
+              <input type="date" class="form-control" id="sf-date">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nozzle / Point</label>
+              <input type="text" class="form-control" id="sf-nozzle" placeholder="e.g. Island 01 - Front A">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Opening Reading (L) *</label>
+              <input type="number" class="form-control" id="sf-opening" placeholder="0.000" step="0.001" oninput="calcSales()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Closing Reading (L) *</label>
+              <input type="number" class="form-control" id="sf-closing" placeholder="0.000" step="0.001" oninput="calcSales()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Testing / Calibration (L)</label>
+              <input type="number" class="form-control" id="sf-testing" value="0.000" step="0.001" oninput="calcSales()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Price per Litre (₹) *</label>
+              <input type="number" class="form-control" id="sf-price" placeholder="0.00" step="0.01" oninput="calcSales()">
+            </div>
+          </div>
+
+          <div class="calc-display" style="margin-top:16px">
+            <div class="calc-item"><div class="calc-label">Gross Sales</div><div class="calc-value" id="c-gross">0.000 L</div></div>
+            <div class="calc-item"><div class="calc-label">Net Sales</div><div class="calc-value" id="c-net">0.000 L</div></div>
+            <div class="calc-item"><div class="calc-label">Total Value</div><div class="calc-value total" id="c-total">₹0.00</div></div>
+          </div>
+
+          <div style="margin-top:20px">
+            <button class="btn btn-primary" id="saveSaleBtn" onclick="saveSale()" style="width:100%;justify-content:center;padding:13px">
+              ✓ Save Sales Entry
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi-card blue"><div class="kpi-icon">⛽</div><div class="kpi-label">HSD Volume Sold</div><div class="kpi-value" id="k-hsd-vol">—</div><div class="kpi-sub">Litres</div></div>
+        <div class="kpi-card amber"><div class="kpi-icon">🔥</div><div class="kpi-label">MS Volume Sold</div><div class="kpi-value" id="k-ms-vol">—</div><div class="kpi-sub">Litres</div></div>
+        <div class="kpi-card green"><div class="kpi-icon">💰</div><div class="kpi-label">HSD Revenue</div><div class="kpi-value large" id="k-hsd-rev">—</div><div class="kpi-sub">Total value</div></div>
+        <div class="kpi-card purple"><div class="kpi-icon">💸</div><div class="kpi-label">MS Revenue</div><div class="kpi-value large" id="k-ms-rev">—</div><div class="kpi-sub">Total value</div></div>
+      </div>
+
+      <!-- Sales Ledger -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><div class="card-title-dot"></div>Sales Ledger — Recorded Entries</div>
+          <div class="card-filters">
+            <select class="select-styled" id="fuelFilter" onchange="loadSales()">
+              <option value="">All Fuels</option>
+              <option value="HSD">HSD</option>
+              <option value="MS">MS</option>
+            </select>
+            <input type="date" class="form-control" id="fromDate" style="width:150px" onchange="loadSales()">
+            <input type="date" class="form-control" id="toDate" style="width:150px" onchange="loadSales()">
+            <button class="btn btn-ghost btn-sm" onclick="clearFilters()">Clear</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Nozzle / Point</th>
+                <th>Fuel</th>
+                <th>Opening (L)</th>
+                <th>Closing (L)</th>
+                <th>Testing (L)</th>
+                <th>Net Sales (L)</th>
+                <th>Price (₹/L)</th>
+                <th>Total Value (₹)</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="salesTbody">
+              <tr><td colspan="10"><div class="empty-state"><div class="loader"></div></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <span id="paginationInfo">Showing 0 of 0 entries</span>
+          <div class="page-btns" id="pageBtns"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/core.js"></script>
+  <script>
+    // ── Auth guard ──────────────────────────────────────────
+    const _user = requireAuth();
+    if (!_user) throw new Error('Not authenticated');
+
+    document.getElementById("sidebar-mount").innerHTML = renderSidebar("sales.html");
+    ThemeManager.init();
+
+    let stockData = {}, page = 1, perPage = 15;
+
+    function populateMonths() {
+      const sel = document.getElementById("monthFilter");
+      const now = new Date();
+      for (let i = 0; i < 12; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        sel.innerHTML += `<option value="${d.toISOString().slice(0,7)}">${d.toLocaleString("en-IN",{month:"long",year:"numeric"})}</option>`;
+      }
+      document.getElementById("sf-date").value = new Date().toISOString().slice(0,10);
+    }
+
+    async function loadStock() {
+      try {
+        const data = await Http.get("/stock");
+        (data.stock || []).forEach(s => stockData[s.fuel_type] = parseFloat(s.current_stock) || 0);
+        updateStockWarning();
+      } catch(e) {}
+    }
+
+    function updateStockWarning() {
+      const fuel = document.getElementById("sf-fuel").value;
+      const avail = stockData[fuel] || 0;
+      document.getElementById("availableStock").textContent = fmt.num(avail, 3) + " L";
+      document.getElementById("stockWarning").style.display = "block";
+    }
+
+    function selectFuel(f) {
+      document.getElementById("sf-fuel").value = f;
+      ["HSD","MS"].forEach(x => {
+        const t = document.getElementById(`tab-${x}`);
+        t.className = "fuel-tab" + (x===f ? ` active-${x.toLowerCase()}` : "");
+        if (x===f) t.querySelector(".fuel-tab-name").style.color = x==="HSD" ? "var(--hsd-color)" : "var(--ms-color)";
+        else t.querySelector(".fuel-tab-name").style.color = "";
+      });
+      updateStockWarning();
+      calcSales();
+    }
+
+    function calcSales() {
+      const o = parseFloat(document.getElementById("sf-opening").value) || 0;
+      const c = parseFloat(document.getElementById("sf-closing").value) || 0;
+      const t = parseFloat(document.getElementById("sf-testing").value) || 0;
+      const p = parseFloat(document.getElementById("sf-price").value)   || 0;
+      const gross = c - o;
+      const net   = Math.max(0, gross - t);
+      const total = net * p;
+      document.getElementById("c-gross").textContent = gross.toFixed(3) + " L";
+      document.getElementById("c-net").textContent   = net.toFixed(3)   + " L";
+      document.getElementById("c-total").textContent = "₹" + Math.max(0,total).toLocaleString("en-IN",{minimumFractionDigits:2});
+    }
+
+    async function saveSale() {
+      const btn = document.getElementById("saveSaleBtn");
+      const user = getCurrentUser();
+      const opening = parseFloat(document.getElementById("sf-opening").value) || 0;
+      const closing = parseFloat(document.getElementById("sf-closing").value) || 0;
+      const testing = parseFloat(document.getElementById("sf-testing").value) || 0;
+      const price   = parseFloat(document.getElementById("sf-price").value)   || 0;
+
+      if (!document.getElementById("sf-date").value)
+        return Toast.show("Please select a date","error");
+      if (!price)
+        return Toast.show("Enter price per litre","error");
+      if (closing <= opening)
+        return Toast.show("Closing reading must be greater than opening","error");
+
+      const payload = {
+        date:            document.getElementById("sf-date").value,
+        fuel_type:       document.getElementById("sf-fuel").value,
+        nozzle_point:    document.getElementById("sf-nozzle").value.trim(),
+        opening_reading: opening,
+        closing_reading: closing,
+        testing_qty:     testing,
+        unit_price:      price,
+        station_id:      user.id
+      };
+
+      btn.disabled = true; btn.innerHTML = '<span class="loader"></span> Saving...';
+      try {
+        await Http.post("/sales", payload);
+        Toast.show("Sales entry recorded ✓","success");
+        ["sf-opening","sf-closing","sf-nozzle"].forEach(id => document.getElementById(id).value = "");
+        document.getElementById("sf-testing").value = "0.000";
+        calcSales();
+        loadSales();
+        loadStock();
+      } catch(err) {
+        // Error toast shown by Http.post
+      } finally {
+        btn.disabled = false; btn.innerHTML = "✓ Save Sales Entry";
+      }
+    }
+
+    async function deleteSale(id) {
+      if (!confirm("Delete this entry? Stock will be restored.")) return;
+      await Http.del(`/sales/${id}`);
+      Toast.show("Entry deleted","info");
+      loadSales(); loadStock();
+    }
+
+    function clearFilters() {
+      document.getElementById("fuelFilter").value = "";
+      document.getElementById("fromDate").value   = "";
+      document.getElementById("toDate").value     = "";
+      loadSales();
+    }
+
+    function renderTable(data) {
+      const tbody = document.getElementById("salesTbody");
+      if (!data.length) {
+        tbody.innerHTML = `<tr><td colspan="10"><div class="empty-state"><div class="empty-icon">⛽</div><div class="empty-text">No sales entries recorded yet</div><div class="empty-sub">Use the form above to log nozzle readings</div></div></td></tr>`;
+        return;
+      }
+      const start = (page-1)*perPage, slice = data.slice(start, start+perPage);
+      tbody.innerHTML = slice.map(r => `
+        <tr>
+          <td>${fmt.date(r.date)}</td>
+          <td>${r.nozzle_point||"—"}</td>
+          <td><span class="badge badge-${r.fuel_type}">${r.fuel_type}</span></td>
+          <td class="vol-val">${fmt.num(r.opening_reading,3)}</td>
+          <td class="vol-val">${fmt.num(r.closing_reading,3)}</td>
+          <td style="color:var(--amber)">${fmt.num(r.testing_qty,3)}</td>
+          <td class="vol-val"><strong>${fmt.num(r.net_sales,3)}</strong></td>
+          <td>₹${parseFloat(r.unit_price).toFixed(2)}</td>
+          <td class="revenue-val">${fmt.currency(r.total_value)}</td>
+          <td><button class="btn btn-danger btn-sm" onclick="deleteSale(${r.id})">🗑</button></td>
+        </tr>
+      `).join("");
+
+      const total = data.length;
+      document.getElementById("paginationInfo").textContent =
+        `Showing ${Math.min((page-1)*perPage+1,total)}–${Math.min(page*perPage,total)} of ${total} entries`;
+      const pages = Math.ceil(total/perPage);
+      const pb = document.getElementById("pageBtns");
+      pb.innerHTML = "";
+      for (let i=1;i<=pages;i++) {
+        const b = document.createElement("div");
+        b.className = "page-btn" + (i===page?" active":"");
+        b.textContent = i;
+        b.onclick = () => { page=i; renderTable(data); };
+        pb.appendChild(b);
+      }
+    }
+
+    async function loadSales() {
+      page = 1;
+      const month = document.getElementById("monthFilter").value;
+      const fuel  = document.getElementById("fuelFilter").value;
+      const from  = document.getElementById("fromDate").value;
+      const to    = document.getElementById("toDate").value;
+      let qs = "?";
+      if (month) qs += `month=${month}&`;
+      if (fuel)  qs += `fuel_type=${fuel}&`;
+      if (from)  qs += `from_date=${from}&`;
+      if (to)    qs += `to_date=${to}&`;
+
+      try {
+        const data = await Http.get("/sales" + qs);
+        const s = data.summary || {};
+        document.getElementById("k-hsd-vol").textContent = fmt.num(s.hsd_volume  || 0, 0) + " L";
+        document.getElementById("k-ms-vol").textContent  = fmt.num(s.ms_volume   || 0, 0) + " L";
+        document.getElementById("k-hsd-rev").textContent = fmt.short(s.hsd_revenue || 0);
+        document.getElementById("k-ms-rev").textContent  = fmt.short(s.ms_revenue  || 0);
+        renderTable(data.sales || []);
+      } catch(err) {
+        // Error toast shown by Http.get
+      }
+    }
+
+    populateMonths();
+    loadStock();
+    loadSales();
+  </script>
+</body>
+</html>
